@@ -22,13 +22,21 @@ _Last updated: 2026-12-07_
 
 # Current Focus
 
-Image is on Docker Hub. Next: merge PR #10, Trivy scan, KSZ deployment note.
+`2.0` is on Docker Hub. Hardened `2.0.1` (two-stage, upgraded packages) built and tested locally → release it, then KSZ note.
 
 # Next Tasks
 
 1. [x] **Docker Hub push** — done 2026-12-07 (`2.0` + `latest`, built from `ac96d9f`).
 2. [ ] Merge PR #10 after the push (so `master` matches the published image).
-3. [ ] Trivy (or Grype) vulnerability scan of `trichterhub/pcago-server:2.0` — report for KSZ.
+3. [x] Trivy 0.77.0 scan of `:2.0` (2026-12-07): 3766 findings (31 CRITICAL, 401 HIGH, 2354 MEDIUM, 980 LOW).
+       **All CRITICAL/HIGH are in `linux-libc-dev`** (kernel headers, pulled in by `libc6-dev` for R package
+       compilation; the container uses the host kernel). Outside it only MEDIUM/LOW (ffmpeg, krb5, expat, binutils…).
+       546 have Ubuntu fixes → base image packages are behind. Reports were in the session scratchpad (not in repo).
+3a. [x] 2026-12-07: `Dockerfile_server` now two-stage + `apt-get upgrade` (Martin's decision). Test image
+       `2.0.1-dev` (uncommitted tree): build-time checks OK (191 R packages load), smoke test 16/16, browser
+       test PASS, healthy, clean log. Trivy: **620 findings, 0 CRITICAL, 0 HIGH, 0 fixable** (600 MEDIUM,
+       mostly ffmpeg; 20 LOW). Size 4.36 GB → 1.15 GB.
+3b. [ ] Commit, rebuild from the clean commit as `2.0.1` (+ `latest`), retest, push. KSZ then deploys `2.0.1`.
 4. [ ] Write the KSZ deployment note. Content: pin tag `2.0` (not `latest`); same port 8000,
        same log volume `/home/shiny/logs`, uid 999; Shiny Server log now in `docker logs`; websockets still
        disabled for the Apache proxy; optional Trivy report.
@@ -41,7 +49,7 @@ Image is on Docker Hub. Next: merge PR #10, Trivy scan, KSZ deployment note.
        selected!" (parameter checkboxes not offered for sample source). Probably pre-existing; the
        "Load example data" link works.
 9. [ ] Optional: GitHub Actions to build the image + run smoke/browser tests on native amd64.
-10. [ ] Optional: slim the image (multi-stage, drop `-dev` libs); currently ≈ 1.2 GB.
+10. [x] Slim the image — done with the two-stage build (1.15 GB).
 
 # Open Questions
 
@@ -63,4 +71,5 @@ Image is on Docker Hub. Next: merge PR #10, Trivy scan, KSZ deployment note.
 - 2026-11-23: Legacy 18.04/packrat tooling and the Electron desktop app removed (Docker is the local option).
 - 2026-11-23: S4/validation disconnect fixed centrally in `src/global.R`.
 - 2026-11-23: KSZ message + Trivy scan postponed until the Docker Hub push works (Martin).
+- 2026-12-07: Two-stage Dockerfile + `apt-get upgrade`; release as `2.0.1`.
 - 2026-12-07: Image pushed to Docker Hub (Martin's account now has push rights to `trichterhub`).

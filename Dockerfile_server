@@ -3,12 +3,49 @@
 # Build (from the repository root; amd64 only, rocker/shiny has no arm64 image):
 #   docker build --platform linux/amd64 \
 #     --build-arg PCAGO_VERSION=$(git describe --always --dirty) \
-#     -t trichterhub/pcago-server:2.0 -t trichterhub/pcago-server:latest -f Dockerfile_server .
+#     -t trichterhub/pcago-server:X.Y -t trichterhub/pcago-server:latest -f Dockerfile_server .
 # Run:
-#   docker run -p 8000:8000 -v "$(pwd)"/logs:/home/shiny/logs trichterhub/pcago-server:2.0
+#   docker run -p 8000:8000 -v "$(pwd)"/logs:/home/shiny/logs trichterhub/pcago-server:X.Y
 #
 # Base: R 4.6.2 + Shiny Server (bundles a supported Node.js LTS) on Ubuntu 26.04 LTS.
-# Pinned by digest for reproducible builds; bump tag + digest together.
+# Pinned by digest for reproducible builds; bump tag + digest together (both stages).
+#
+# Two stages: "builder" compiles/installs the R packages with the toolchain and -dev
+# libraries; the final image gets only the R library plus the runtime libraries it
+# links against, and the compilers/-dev packages of the base image are purged
+# (smaller image, fewer CVE findings, e.g. linux-libc-dev).
+
+# ---------------------------------------------------------------------------
+FROM rocker/shiny:4.6.2@sha256:ca9c2772c5fe7907e8cf27f5778a34673851d6e22e34ad136e9f517f873061b7 AS builder
+
+ARG DEBIAN_FRONTEND=noninteractive
+
+# Build dependencies of the R packages (see renv::sysreqs)
+RUN apt-get update && apt-get install -y --no-install-recommends \
+      cmake make \
+      libbz2-dev libcairo2-dev libcurl4-openssl-dev libfontconfig1-dev libfreetype6-dev \
+      libfribidi-dev libharfbuzz-dev libicu-dev liblzma-dev libpng-dev libssl-dev \
+      libuv1-dev libxml2-dev zlib1g-dev \
+      tcl8.6-dev tk8.6-dev \
+    && rm -rf /var/lib/apt/lists/*
+
+# R packages: exact versions from renv.lock (CRAN binaries from a dated Posit Package
+# Manager snapshot, Bioconductor packages from bioconductor.org)
+# Use R's built-in untar (TAR=internal, renv.tar.exe = ""): GNU tar on Ubuntu 26.04 fails
+# under amd64 emulation on Apple Silicon ("Cannot mkdir: Function not implemented").
+# Harmless on native amd64 hosts. Tcl/Tk: misc3d (plot3D) loads tcltk.
+COPY src/renv.lock /tmp/renv.lock
+RUN export TAR=internal R_INSTALL_TAR=internal \
+    && R -q -e "install.packages(c('renv', 'BiocManager'), repos = 'https://p3m.dev/cran/__linux__/resolute/2026-11-22')" \
+    && R -q -e "options(renv.tar.exe = '', Ncpus = parallel::detectCores()); renv::restore(lockfile = '/tmp/renv.lock', library = .libPaths()[1], prompt = FALSE)" \
+    && rm -rf /tmp/renv.lock /tmp/Rtmp* /root/.cache/R
+
+# Runtime Debian packages needed by R and the installed R packages (shared libraries)
+COPY docker/runtime-deps.sh /tmp/runtime-deps.sh
+RUN sh /tmp/runtime-deps.sh /usr/local/lib/R > /runtime-packages.txt \
+    && cat /runtime-packages.txt
+
+# ---------------------------------------------------------------------------
 FROM rocker/shiny:4.6.2@sha256:ca9c2772c5fe7907e8cf27f5778a34673851d6e22e34ad136e9f517f873061b7
 
 ARG DEBIAN_FRONTEND=noninteractive
@@ -19,27 +56,25 @@ ARG DEBIAN_FRONTEND=noninteractive
 ARG SHINY_UID=999
 RUN usermod -u ${SHINY_UID} shiny
 
-# System libraries needed by the R packages (see renv::sysreqs) and ffmpeg for PCA movies
-RUN apt-get update && apt-get install -y --no-install-recommends \
-      curl \
-      ffmpeg \
-      cmake make pandoc \
-      libbz2-dev libcairo2-dev libcurl4-openssl-dev libfontconfig1-dev libfreetype6-dev \
-      libfribidi-dev libharfbuzz-dev libicu-dev liblzma-dev libpng-dev libssl-dev \
-      libuv1-dev libxml2-dev zlib1g-dev \
-      libtcl8.6 libtk8.6 \
-    && rm -rf /var/lib/apt/lists/*
+# Security updates for the base image, runtime libraries of the R packages, ffmpeg for
+# PCA movies, curl for the healthcheck. Then purge compilers and all -dev packages
+# (R packages cannot be compiled inside the final image; that is intended).
+COPY --from=builder /runtime-packages.txt /tmp/runtime-packages.txt
+RUN apt-get update && apt-get upgrade -y \
+    && apt-get install -y --no-install-recommends curl ffmpeg $(cat /tmp/runtime-packages.txt) \
+    && apt-mark manual $(cat /tmp/runtime-packages.txt) > /dev/null \
+    && apt-get purge -y --auto-remove $(dpkg-query -W -f '${Package}\n' \
+         | grep -E -- '-dev$|^(gcc|g\+\+|gfortran|cpp)(-[0-9]+)?(-x86-64-linux-gnu)?$|^binutils|^make$') \
+    && apt-get clean && rm -rf /var/lib/apt/lists/* /tmp/runtime-packages.txt
 
-# R packages: exact versions from renv.lock (CRAN binaries from a dated Posit Package
-# Manager snapshot, Bioconductor packages from bioconductor.org)
-# Use R's built-in untar (TAR=internal, renv.tar.exe = ""): GNU tar on Ubuntu 26.04 fails
-# under amd64 emulation on Apple Silicon ("Cannot mkdir: Function not implemented").
-# Harmless on native amd64 hosts. libtcl/libtk above: misc3d (plot3D) loads tcltk.
-COPY src/renv.lock /tmp/renv.lock
-RUN export TAR=internal R_INSTALL_TAR=internal \
-    && R -q -e "install.packages(c('renv', 'BiocManager'), repos = 'https://p3m.dev/cran/__linux__/resolute/2026-11-22')" \
-    && R -q -e "options(renv.tar.exe = '', Ncpus = parallel::detectCores()); renv::restore(lockfile = '/tmp/renv.lock', library = .libPaths()[1], prompt = FALSE)" \
-    && rm -rf /tmp/renv.lock /tmp/Rtmp* /root/.cache/R
+# R packages from the builder stage
+COPY --from=builder /usr/local/lib/R/site-library /usr/local/lib/R/site-library
+
+# Fail the build if a shared library is missing or an R package cannot be loaded
+RUN ! LD_LIBRARY_PATH=/usr/local/lib/R/lib find /usr/local/lib/R -name '*.so*' -type f -exec ldd {} + 2>/dev/null | grep 'not found' \
+    && Rscript -e "pk <- rownames(installed.packages()); \
+         bad <- pk[!vapply(pk, function(p) isTRUE(tryCatch({ loadNamespace(p); TRUE }, error = function(e) { message(p, ': ', conditionMessage(e)); FALSE })), logical(1))]; \
+         if (length(bad)) stop('cannot load: ', paste(bad, collapse = ', ')); cat(length(pk), 'R packages load\n')"
 
 # Application code: copied from the build context, i.e. pinned to the checked-out commit
 COPY --chown=shiny:shiny src/ /srv/pcago/

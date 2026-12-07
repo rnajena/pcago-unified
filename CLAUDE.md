@@ -43,7 +43,8 @@ requires a secure, supported stack (Ubuntu ≥ 24.04 LTS). License: GPL-3.
 |---|---|
 | `src/` | **The Shiny app** (`ui.R`, `server.R`, all R code, help pages, sample data) |
 | `src/renv.lock` | **Pinned R dependencies** (R 4.6.2, Bioconductor 3.23, CRAN snapshot from Posit Package Manager) |
-| `Dockerfile_server` | **Production server image** (`trichterhub/pcago-server`), rocker/shiny + Shiny Server |
+| `Dockerfile_server` | **Production server image** (`trichterhub/pcago-server`), rocker/shiny + Shiny Server, two-stage (builder → runtime without compilers/`-dev` packages) |
+| `docker/runtime-deps.sh` | Lists the Debian runtime packages the compiled R libraries link against (used by the builder stage) |
 | `docker/shiny-server.conf` | Shiny Server config used by the image (port 8000, timeouts, proxy settings) |
 | `.dockerignore` | Keeps `.git`, docs etc. out of the build context |
 | `docker/smoketest.R` | Pipeline smoke test run against the image (sample data, 16 steps) |
@@ -85,6 +86,11 @@ Inside `src/`:
   Bioconductor: DESeq2, AnnotationHub, AnnotationDbi, biomaRt, GenomicRanges, GenomicFeatures,
   txdbmaker, rtracklayer, GO.db, SummarizedExperiment.
 - System tools: ffmpeg (movies). Git is not in the image; version comes from `PCAGO_VERSION`.
+- **No compilers in the final image:** the runtime stage runs `apt-get upgrade`, keeps only the runtime libraries
+  listed by `docker/runtime-deps.sh`, and purges gcc/g++/gfortran/binutils/make and every `-dev` package (incl.
+  `linux-libc-dev`, which caused all CRITICAL/HIGH Trivy findings). R packages can't be installed at runtime.
+  The build fails if any `.so` has an unresolved library or any R package fails to `loadNamespace()`.
+  A new R package that needs a new system library → add its `-dev` package to the builder stage only.
 - The Electron desktop app was removed (no longer supported); Docker is the way to run PCAGO locally.
 
 ## Coding conventions and style
@@ -124,7 +130,8 @@ gh issue view 9 --repo rnajena/pcago-unified   # Docker modernization (moved fro
 1. Clean working tree on the commit to release (`git status`), so the version string is meaningful.
 2. Build with tags `X.Y` and `latest` and `PCAGO_VERSION=X.Y-<short sha>` (see above).
 3. Run `docker/smoketest.R` and `docker/browsertest.mjs` against the **built image** (no mounted `src/`),
-   check `docker logs` for `Warning: Error` and the health status.
+   check `docker logs` for `Warning: Error` and the health status. Optionally Trivy:
+   `docker run --rm -v /var/run/docker.sock:/var/run/docker.sock aquasec/trivy image --scanners vuln <image>`.
 4. `docker push trichterhub/pcago-server:X.Y` and `:latest` — requires `docker login` with an account
    that has push rights to `trichterhub` (Martin's account has them since 2026-12-07).
 5. KSZ deploys a pinned tag (`X.Y`, not `latest`).
@@ -177,4 +184,5 @@ today's date is usually not published yet). Keep the `renv` install URL in `Dock
 - 2026-11-23: Images are tagged `X.Y` **and** `latest` on Docker Hub.
 - 2026-11-23: Validation-vs-S4 problem solved centrally in `src/global.R` (forcing wrappers) instead of
   editing ~50 call sites.
+- 2026-12-07: Two-stage image + `apt-get upgrade` (Trivy: 3766 → 620 findings, 0 CRITICAL/HIGH; 4.36 → 1.15 GB).
 - 2026-11-23: `shiny` user kept at uid 999 (gid stays 996; gid 999 is systemd-journal) for compatibility with existing host log volumes.
