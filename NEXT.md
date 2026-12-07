@@ -18,11 +18,11 @@ _Last updated: 2026-12-07_
 - **Pushed to Docker Hub (2026-12-07):** `trichterhub/pcago-server:2.0` and `:latest`,
   digest `sha256:24c55a56f5d19ac8d5cc3d11ae0aef28f00af4fa9a6a3bd2c6ed66402dbe91ed`.
 - Legacy Ubuntu 18.04 / R 3.4 tooling and the Electron desktop app are removed; READMEs + About page updated.
-- Local container `pcago-test` (port 8000) runs the release image `2.0`.
+- Local container `pcago-test` (port 8000) runs the release image `2.0.1`.
 
 # Current Focus
 
-`2.0` is on Docker Hub. Hardened `2.0.1` (two-stage, upgraded packages) built and tested locally → release it, then KSZ note.
+`2.0` is on Docker Hub. Hardened `2.0.1` is on Docker Hub (`latest` → `2.0.1`). Next: push branch, merge PR #10, KSZ note.
 
 # Next Tasks
 
@@ -36,7 +36,8 @@ _Last updated: 2026-12-07_
        `2.0.1-dev` (uncommitted tree): build-time checks OK (191 R packages load), smoke test 16/16, browser
        test PASS, healthy, clean log. Trivy: **620 findings, 0 CRITICAL, 0 HIGH, 0 fixable** (600 MEDIUM,
        mostly ffmpeg; 20 LOW). Size 4.36 GB → 1.15 GB.
-3b. [ ] Commit, rebuild from the clean commit as `2.0.1` (+ `latest`), retest, push. KSZ then deploys `2.0.1`.
+3b. [x] **`2.0.1` released 2026-12-07:** built from `71fb9f7` (`PCAGO_VERSION=2.0.1-71fb9f7`), smoke 16/16, browser PASS,
+       healthy, clean log; pushed `2.0.1` + `latest`, digest `sha256:6fa2106c5ec2c8ea5e7fa2b48c5d27c2288372a331dcf9bb2098bf4b801d3a1c`.
 4. [ ] Write the KSZ deployment note. Content: pin tag `2.0` (not `latest`); same port 8000,
        same log volume `/home/shiny/logs`, uid 999; Shiny Server log now in `docker logs`; websockets still
        disabled for the Apache proxy; optional Trivy report.
