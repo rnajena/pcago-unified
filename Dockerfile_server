@@ -13,7 +13,8 @@
 # Two stages: "builder" compiles/installs the R packages with the toolchain and -dev
 # libraries; the final image gets only the R library plus the runtime libraries it
 # links against, and the compilers/-dev packages of the base image are purged
-# (smaller image, fewer CVE findings, e.g. linux-libc-dev).
+# (fewer CVE findings, e.g. linux-libc-dev). Note: this does not shrink the image, the
+# purged files remain in the base image layers; it only removes them from the filesystem.
 
 # ---------------------------------------------------------------------------
 FROM rocker/shiny:4.6.2@sha256:ca9c2772c5fe7907e8cf27f5778a34673851d6e22e34ad136e9f517f873061b7 AS builder
