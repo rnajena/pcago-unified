@@ -107,17 +107,17 @@ Inside `src/`:
 
 ```bash
 # Build the server image (repo root, amd64 emulation on Apple Silicon; ~12 min first time, cached afterwards)
-docker build --platform linux/amd64 --build-arg PCAGO_VERSION=2.0-$(git rev-parse --short HEAD) \
-  -t trichterhub/pcago-server:2.0 -t trichterhub/pcago-server:latest -f Dockerfile_server .
+docker build --platform linux/amd64 --build-arg PCAGO_VERSION=X.Y-$(git rev-parse --short HEAD) \
+  -t trichterhub/pcago-server:X.Y -t trichterhub/pcago-server:latest -f Dockerfile_server .
 # Run it (container name used by the tests below)
-docker run -d --name pcago-test --platform linux/amd64 -p 8000:8000 trichterhub/pcago-server:2.0
+docker run -d --name pcago-test --platform linux/amd64 -p 8000:8000 trichterhub/pcago-server:2.0.1
 # Fast iteration on app code: mount src/ instead of rebuilding (restart container after R changes)
-docker run -d --name pcago-test --platform linux/amd64 -p 8000:8000 -v "$(pwd)/src":/srv/pcago:ro trichterhub/pcago-server:2.0
+docker run -d --name pcago-test --platform linux/amd64 -p 8000:8000 -v "$(pwd)/src":/srv/pcago:ro trichterhub/pcago-server:2.0.1
 # R console inside the image
-docker run --rm -it --platform linux/amd64 --entrypoint R trichterhub/pcago-server:2.0
+docker run --rm -it --platform linux/amd64 --entrypoint R trichterhub/pcago-server:2.0.1
 # Pipeline smoke test (R functions) and headless-Chrome UI test (needs Node >= 22 + Chrome)
 docker run --rm --platform linux/amd64 -v "$(pwd)"/docker/smoketest.R:/tmp/smoketest.R:ro \
-  --entrypoint Rscript trichterhub/pcago-server:2.0 /tmp/smoketest.R
+  --entrypoint Rscript trichterhub/pcago-server:2.0.1 /tmp/smoketest.R
 node docker/browsertest.mjs http://127.0.0.1:8000
 # Server/app errors (Shiny Server log goes to stderr)
 docker logs pcago-test 2>&1 | grep "Warning: Error"
@@ -147,7 +147,7 @@ today's date is usually not published yet). Keep the `renv` install URL in `Dock
 ## Development workflow
 
 1. Read `CLAUDE.md`, `NEXT.md`, latest session note.
-2. Feature branch from `master` (current: `issue-10-modernize-docker`).
+2. Feature branch from `master` (`issue-10-modernize-docker` was merged via PR #10 on 2026-12-07).
 3. Make focused changes; build + test in Docker.
 4. Update `NEXT.md` as work progresses; session note at the end.
 5. Commit/push/PR only when Martin asks.
@@ -185,4 +185,5 @@ today's date is usually not published yet). Keep the `renv` install URL in `Dock
 - 2026-11-23: Validation-vs-S4 problem solved centrally in `src/global.R` (forcing wrappers) instead of
   editing ~50 call sites.
 - 2026-12-07: Two-stage image + `apt-get upgrade` (Trivy: 3766 → 621 findings, 0 CRITICAL/HIGH; 4.36 → 1.15 GB).
+- 2026-12-07: PRs are merged with a merge commit (not squash) so the commit in an image's `PCAGO_VERSION` stays on `master`.
 - 2026-11-23: `shiny` user kept at uid 999 (gid stays 996; gid 999 is systemd-journal) for compatibility with existing host log volumes.
