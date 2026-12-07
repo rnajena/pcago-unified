@@ -17,7 +17,9 @@ _Last updated: 2026-12-07 (end of session)_
   - R packages from `src/renv.lock` (163 direct pkgs, Bioconductor 3.23, CRAN snapshot P3M 2026-11-22)
   - non-root `shiny` (uid 999), HEALTHCHECK, server log → `docker logs`, app logs → `/home/shiny/logs`,
     `docker/shiny-server.conf` (port 8000, websockets disabled for Apache)
-  - Tests on the release image: smoke test 16/16, browser test PASS, healthy, clean log. Size 1.15 GB (was 4.36 GB).
+  - Tests on the release image: smoke test 16/16, browser test PASS, healthy, clean log. Size unchanged: ≈1.15 GB compressed (`2.0`: 1.17 GB) —
+    the purge hides the toolchain but it stays in the rocker base layers. Earlier "4.36 → 1.15 GB" was wrong
+    (compared Docker Desktop's unpacked size with the compressed size; corrected 2026-12-07).
   - **Trivy 0.77.0** on the pushed `2.0.1`: 621 findings, **0 CRITICAL, 0 HIGH**, 601 MEDIUM (mostly ffmpeg),
     20 LOW. Only 1 fixable: CVE-2026-97054 (MEDIUM, Go stdlib) in `/usr/bin/pebble` (Ubuntu base, not
     dpkg-managed, never run). `2.0` had 3766 (31 CRITICAL / 401 HIGH, all in `linux-libc-dev`).
@@ -46,6 +48,8 @@ Martin sends it himself, with the corrected Trivy paragraph and the `2.0.1` JSON
        selected!" (parameter checkboxes not offered for sample source). Probably pre-existing; the
        "Load example data" link works.
 7. [ ] Optional, next release: `rm /usr/bin/pebble` in `Dockerfile_server` (last fixable Trivy finding).
+7a. [ ] Optional: really smaller image — final stage from plain Ubuntu 26.04 with R + Shiny Server copied in
+       (not rocker/shiny). Larger change, more risk; only if size matters to KSZ.
 8. [ ] Optional: GitHub Actions to build the image + run smoke/browser tests (+ Trivy) on native amd64.
 9. [ ] Optional: delete branch `issue-10-modernize-docker` (merged) if Martin agrees.
 
@@ -74,4 +78,6 @@ Martin sends it himself, with the corrected Trivy paragraph and the `2.0.1` JSON
 - 2026-12-07: Two-stage Dockerfile + `apt-get upgrade`; released as **`2.0.1`**; KSZ deploys `2.0.1`.
 - 2026-12-07: `pebble` finding accepted for now (MEDIUM, unused binary) instead of a `2.0.2` release.
 - 2026-12-07: PR #10 merged with a merge commit (not squash) so the image's commit `71fb9f7` stays in `master`.
+- 2026-12-07: Martin sends the KSZ email; if it already contained "4.36 GB → 1.15 GB", a one-line correction
+  (size essentially unchanged) is needed.
 - 2026-12-07: Issue #9 stays open until the deployment has run 1–2 weeks without crashes.
