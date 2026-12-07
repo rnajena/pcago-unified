@@ -1,6 +1,6 @@
 # NEXT.md — current working state
 
-_Last updated: 2026-11-23 (end of session)_
+_Last updated: 2026-12-07_
 
 # Current Status
 
@@ -15,26 +15,21 @@ _Last updated: 2026-11-23 (end of session)_
   - Tests on the release image: `docker/smoketest.R` 16/16 OK, `docker/browsertest.mjs` PASS
     (Load example data → PCA samples plot, all ~40 tabs, no disconnect), server log clean, health = healthy.
   - Martin's manual browser test: **works** (after the disconnect fix).
-- **Not pushed to Docker Hub:** `docker push` → `insufficient_scope: authorization failed`
-  (current Docker Desktop login has no push rights to `trichterhub`). Martin is clarifying access.
+- **Pushed to Docker Hub (2026-12-07):** `trichterhub/pcago-server:2.0` and `:latest`,
+  digest `sha256:24c55a56f5d19ac8d5cc3d11ae0aef28f00af4fa9a6a3bd2c6ed66402dbe91ed`.
 - Legacy Ubuntu 18.04 / R 3.4 tooling and the Electron desktop app are removed; READMEs + About page updated.
 - Local container `pcago-test` (port 8000) runs the release image `2.0`.
 
 # Current Focus
 
-Get the image onto Docker Hub, then deploy with KSZ. **Martin asked to wait** with the KSZ message and the
-Trivy scan until the Docker Hub push is solved.
+Image is on Docker Hub. Next: merge PR #10, Trivy scan, KSZ deployment note.
 
 # Next Tasks
 
-1. [ ] **Docker Hub push** (blocked on Martin): after `docker login` with an account that can push to
-       `trichterhub`: `docker push trichterhub/pcago-server:2.0` and `:latest`.
-       Fallback if access is impossible: publish under another account (e.g. `mhoelzer`) → update image name
-       in `README.md`, `Dockerfile_server` header comment, `CLAUDE.md`.
-       If anything changed since `ac96d9f`, rebuild + retest first (see CLAUDE.md → Release process).
+1. [x] **Docker Hub push** — done 2026-12-07 (`2.0` + `latest`, built from `ac96d9f`).
 2. [ ] Merge PR #10 after the push (so `master` matches the published image).
-3. [ ] Trivy (or Grype) vulnerability scan of `trichterhub/pcago-server:2.0` — report for KSZ. *(wait for Martin)*
-4. [ ] Write the KSZ deployment note *(wait for Martin)*. Content: pin tag `2.0` (not `latest`); same port 8000,
+3. [ ] Trivy (or Grype) vulnerability scan of `trichterhub/pcago-server:2.0` — report for KSZ.
+4. [ ] Write the KSZ deployment note. Content: pin tag `2.0` (not `latest`); same port 8000,
        same log volume `/home/shiny/logs`, uid 999; Shiny Server log now in `docker logs`; websockets still
        disabled for the Apache proxy; optional Trivy report.
 5. [ ] Manual test of paths not covered by automated tests (if Martin hasn't already): own file uploads,
@@ -50,7 +45,6 @@ Trivy scan until the Docker Hub push is solved.
 
 # Open Questions
 
-- Who has push rights to `trichterhub` on Docker Hub (or should the image move to another account)?
 - Does KSZ want a vulnerability scan report with the deployment request?
 
 # Known Issues / Risks
@@ -69,3 +63,4 @@ Trivy scan until the Docker Hub push is solved.
 - 2026-11-23: Legacy 18.04/packrat tooling and the Electron desktop app removed (Docker is the local option).
 - 2026-11-23: S4/validation disconnect fixed centrally in `src/global.R`.
 - 2026-11-23: KSZ message + Trivy scan postponed until the Docker Hub push works (Martin).
+- 2026-12-07: Image pushed to Docker Hub (Martin's account now has push rights to `trichterhub`).

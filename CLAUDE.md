@@ -126,7 +126,7 @@ gh issue view 9 --repo rnajena/pcago-unified   # Docker modernization (moved fro
 3. Run `docker/smoketest.R` and `docker/browsertest.mjs` against the **built image** (no mounted `src/`),
    check `docker logs` for `Warning: Error` and the health status.
 4. `docker push trichterhub/pcago-server:X.Y` and `:latest` — requires `docker login` with an account
-   that has push rights to `trichterhub` (Martin's Docker Desktop login did not, 2026-11-23).
+   that has push rights to `trichterhub` (Martin's account has them since 2026-12-07).
 5. KSZ deploys a pinned tag (`X.Y`, not `latest`).
 
 ### Updating R dependencies
