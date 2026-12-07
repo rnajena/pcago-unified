@@ -34,8 +34,10 @@ _Last updated: 2026-12-07_
        546 have Ubuntu fixes → base image packages are behind. Reports were in the session scratchpad (not in repo).
 3a. [x] 2026-12-07: `Dockerfile_server` now two-stage + `apt-get upgrade` (Martin's decision). Test image
        `2.0.1-dev` (uncommitted tree): build-time checks OK (191 R packages load), smoke test 16/16, browser
-       test PASS, healthy, clean log. Trivy: **620 findings, 0 CRITICAL, 0 HIGH, 0 fixable** (600 MEDIUM,
-       mostly ffmpeg; 20 LOW). Size 4.36 GB → 1.15 GB.
+       test PASS, healthy, clean log. Trivy: **621 findings, 0 CRITICAL, 0 HIGH** (601 MEDIUM, mostly ffmpeg;
+       20 LOW). Only 1 fixable: CVE-2026-97054 (MEDIUM, Go stdlib) in `/usr/bin/pebble` from the Ubuntu base
+       (not dpkg-managed, unused) — could be deleted in `Dockerfile_server` in a later release.
+       Report for KSZ: `~/Downloads/trivy-pcago-server-2.0.1.json` (+ `.txt`), scan of the pushed `2.0.1`. Size 4.36 GB → 1.15 GB.
 3b. [x] **`2.0.1` released 2026-12-07:** built from `71fb9f7` (`PCAGO_VERSION=2.0.1-71fb9f7`), smoke 16/16, browser PASS,
        healthy, clean log; pushed `2.0.1` + `latest`, digest `sha256:6fa2106c5ec2c8ea5e7fa2b48c5d27c2288372a331dcf9bb2098bf4b801d3a1c`.
 4. [ ] Write the KSZ deployment note. Content: pin tag `2.0` (not `latest`); same port 8000,

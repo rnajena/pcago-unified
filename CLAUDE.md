@@ -184,5 +184,5 @@ today's date is usually not published yet). Keep the `renv` install URL in `Dock
 - 2026-11-23: Images are tagged `X.Y` **and** `latest` on Docker Hub.
 - 2026-11-23: Validation-vs-S4 problem solved centrally in `src/global.R` (forcing wrappers) instead of
   editing ~50 call sites.
-- 2026-12-07: Two-stage image + `apt-get upgrade` (Trivy: 3766 → 620 findings, 0 CRITICAL/HIGH; 4.36 → 1.15 GB).
+- 2026-12-07: Two-stage image + `apt-get upgrade` (Trivy: 3766 → 621 findings, 0 CRITICAL/HIGH; 4.36 → 1.15 GB).
 - 2026-11-23: `shiny` user kept at uid 999 (gid stays 996; gid 999 is systemd-journal) for compatibility with existing host log volumes.
